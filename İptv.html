@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pro Mobil IPTV</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg-main: #0b0d12;
+      --bg-card: #151922;
+      --bg-card-hover: #1e2433;
+      --bg-input: #1a1f2b;
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.35);
+      --gold: #f59e0b;
+      --danger: #ef4444;
+      --success: #10b981;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --border: #262d3d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-main);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Üst Video ve Kontrol Alanı */
+    .player-section {
+      background: #000;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+    }
+
+    .video-container {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 38vh;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .video-overlay-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(11, 13, 18, 0.75);
+      backdrop-filter: blur(6px);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .live-dot.active {
+      background: var(--danger);
+      box-shadow: 0 0 8px var(--danger);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* Oynatıcı Alt Bilgi & Hızlı Araç Çubuğu */
+    .player-bar {
+      background: linear-gradient(180deg, #131720 0%, #0f1219 100%);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .now-playing-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .now-playing-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    #now-playing {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg-input);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-pill.error {
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+    }
+
+    .status-pill.ok {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+    }
+
+    .quick-actions {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .quick-actions::-webkit-scrollbar { display: none; }
+
+    .tool-btn {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: 0.15s;
+    }
+
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.active {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    /* Sekmeler ve Filtreleme */
+    .nav-tabs {
+      display: flex;
+      background: #10131a;
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 11px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .badge-count {
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+
+    .controls-panel {
+      padding: 10px;
+      background: var(--bg-main);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .controls-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    select, input[type="text"], input[type="url"] {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+    }
+
+    .clear-search {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 16px;
+      cursor: pointer;
+      display: none;
+    }
+
+    /* Kanal Listesi */
+    .channel-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .channel-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      gap: 10px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .channel-card.playing {
+      background: var(--bg-card-hover);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.15);
+    }
+
+    .channel-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .channel-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: #0d1017;
+      border: 1px solid var(--border);
+      object-fit: contain;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+
+    .channel-fallback-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: #60a5fa;
+      flex-shrink: 0;
+    }
+
+    .channel-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      gap: 3px;
+    }
+
+    .channel-name {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .channel-group {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fav-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: 0.15s;
+    }
+
+    .fav-btn.is-fav {
+      color: var(--gold);
+      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    /* Özel Liste Ekleme Paneli */
+    .custom-panel {
+      display: none;
+      padding: 14px;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .card-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-box h3 {
+      margin: 0;
+      font-size: 14px;
+      color: #e5e7eb;
+    }
+
+    .primary-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .file-label {
+      display: block;
+      text-align: center;
+      background: var(--bg-input);
+      border: 1px dashed #4b5563;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      color: #93c5fd;
+      cursor: pointer;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 32px 16px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Bildirim Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #1f2937;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 24px;
+      font-size: 13px;
+      border: 1px solid #374151;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      transition: transform 0.25s ease;
+      z-index: 999;
+      pointer-events: none;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Video Oynatıcı Bölümü -->
+  <div class="player-section">
+    <div class="video-container">
+      <video id="video" controls playsinline autoplay></video>
+      <div class="video-overlay-badge">
+        <span class="live-dot" id="live-dot"></span>
+        <span id="stream-badge">HAZIR</span>
+      </div>
+    </div>
+
+    <div class="player-bar">
+      <div class="now-playing-row">
+        <div class="now-playing-info">
+          <span id="now-playing">Kanal seçilmedi</span>
+        </div>
+        <span class="status-pill" id="status-pill">Bekleniyor</span>
+      </div>
+
+      <div class="quick-actions">
+        <button class="tool-btn" id="btn-current-fav" title="Mevcut kanalı favorilere ekle">☆ Favori</button>
+        <button class="tool-btn" id="btn-aspect">📐 Sığdır: Normal</button>
+        <button class="tool-btn" id="btn-pip">🖼️ Küçük Pencere</button>
+        <button class="tool-btn" id="btn-reload">🔄 Yenile</button>
+        <button class="tool-btn" id="btn-sleep">⏱️ Uyku: Kapalı</button>
+        <button class="tool-btn" id="btn-fullscreen">⛶ Tam Ekran</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ana Sekmeler -->
+  <div class="nav-tabs">
+    <button class="tab-btn active" data-tab="all">
+      📺 Kanallar <span class="badge-count" id="count-all">0</span>
+    </button>
+    <button class="tab-btn" data-tab="fav">
+      ⭐ Favoriler <span class="badge-count" id="count-fav">0</span>
+    </button>
+    <button class="tab-btn" data-tab="recent">
+      🕒 Son İzlenen <span class="badge-count" id="count-recent">0</span>
+    </button>
+    <button class="tab-btn" data-tab="custom">
+      ➕ Liste Ekle
+    </button>
+  </div>
+
+  <!-- Filtre ve Arama Alanı -->
+  <div class="controls-panel" id="controls-panel">
+    <div class="controls-row">
+      <select id="playlist-select">
+        <option value="https://iptv-org.github.io/iptv/countries/tr.m3u">🇹🇷 Türkiye Kanalları</option>
+        <option value="https://iptv-org.github.io/iptv/index.m3u">🌍 Tüm Dünya Kanalları</option>
+        <option value="https://iptv-org.github.io/iptv/categories/news.m3u">📰 Haber Kanalları</option>
+        <option value="https://iptv-org.github.io/iptv/categories/sports.m3u">⚽ Spor Kanalları</option>
+        <option value="https://iptv-org.github.io/iptv/categories/movies.m3u">🎬 Film & Dizi</option>
+        <option value="https://iptv-org.github.io/iptv/categories/music.m3u">🎵 Müzik Kanalları</option>
+        <option value="https://iptv-org.github.io/iptv/categories/kids.m3u">🧸 Çocuk Kanalları</option>
+        <option value="https://iptv-org.github.io/iptv/categories/documentary.m3u">🦁 Belgesel</option>
+      </select>
+    </div>
+
+    <div class="controls-row">
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="Kanal veya kategori ara..." />
+        <button class="clear-search" id="clear-search">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kanal Listesi -->
+  <div class="channel-list" id="channel-list">
+    <div class="empty-state">Kanallar yükleniyor...</div>
+  </div>
+
+  <!-- Özel Liste & Tekil Kanal Ekleme Sekmesi -->
+  <div class="custom-panel" id="custom-panel">
+    <div class="card-box">
+      <h3>Tekil Yayın Linki (.m3u8) Ekle</h3>
+      <input type="text" id="single-name" placeholder="Kanal Adı (Örn: Belgesel HD)" />
+      <input type="url" id="single-url" placeholder="https://.../yayin.m3u8" />
+      <button class="primary-btn" id="btn-add-single">Kanalı Ekle ve Oynat</button>
+    </div>
+
+    <div class="card-box">
+      <h3>Harici .M3U Listesi Yükle (URL)</h3>
+      <input type="url" id="custom-m3u-url" placeholder="https://ornek.com/liste.m3u" />
+      <button class="primary-btn" id="btn-load-m3u-url">URL'den Listeyi Çek</button>
+    </div>
+
+    <div class="card-box">
+      <h3>Cihazdan .M3U / .M3U8 Dosyası Seç</h3>
+      <label class="file-label" for="m3u-file-input">
+        📂 Telefondan .m3u Dosyası Seçmek İçin Dokun
+      </label>
+      <input type="file" id="m3u-file-input" accept=".m3u,.m3u8,text/plain" style="display:none;" />
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const video = document.getElementById("video");
+    const channelListEl = document.getElementById("channel-list");
+    const customPanelEl = document.getElementById("custom-panel");
+    const controlsPanelEl = document.getElementById("controls-panel");
+    const nowPlayingEl = document.getElementById("now-playing");
+    const statusPillEl = document.getElementById("status-pill");
+    const liveDotEl = document.getElementById("live-dot");
+    const streamBadgeEl = document.getElementById("stream-badge");
+
+    const playlistSelect = document.getElementById("playlist-select");
+    const searchInput = document.getElementById("search-input");
+    const clearSearchBtn = document.getElementById("clear-search");
+
+    const countAllEl = document.getElementById("count-all");
+    const countFavEl = document.getElementById("count-fav");
+    const countRecentEl = document.getElementById("count-recent");
+    const btnCurrentFav = document.getElementById("btn-current-fav");
+
+    let allChannels = [];
+    let favorites = JSON.parse(localStorage.getItem("iptv_favorites") || "[]");
+    let recents = JSON.parse(localStorage.getItem("iptv_recents") || "[]");
+    let currentChannel = null;
+    let currentTab = "all";
+    let hls = null;
+
+    // Görüntü modu ve uyku sayacı durumları
+    const fitModes = ["contain", "cover", "fill"];
+    const fitLabels = ["Normal", "Kırp/Doldur", "Esnet"];
+    let fitIndex = 0;
+    let sleepMinutes = 0;
+    let sleepTimeout = null;
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function saveStorage() {
+      localStorage.setItem("iptv_favorites", JSON.stringify(favorites));
+      localStorage.setItem("iptv_recents", JSON.stringify(recents));
+      updateBadges();
+    }
+
+    function updateBadges() {
+      countAllEl.textContent = allChannels.length;
+      countFavEl.textContent = favorites.length;
+      countRecentEl.textContent = recents.length;
+      updateCurrentFavButton();
+    }
+
+    function isFavorite(url) {
+      return favorites.some((f) => f.url === url);
+    }
+
+    function updateCurrentFavButton() {
+      if (!currentChannel) {
+        btnCurrentFav.textContent = "☆ Favori";
+        btnCurrentFav.classList.remove("active");
+        return;
+      }
+      if (isFavorite(currentChannel.url)) {
+        btnCurrentFav.textContent = "★ Favorilerde";
+        btnCurrentFav.classList.add("active");
+      } else {
+        btnCurrentFav.textContent = "☆ Favoriye Ekle";
+        btnCurrentFav.classList.remove("active");
+      }
+    }
+
+    function toggleFavorite(channel) {
+      if (!channel) return;
+      const idx = favorites.findIndex((f) => f.url === channel.url);
+      if (idx > -1) {
+        favorites.splice(idx, 1);
+        showToast("Favorilerden çıkarıldı");
+      } else {
+        favorites.unshift(channel);
+        showToast("Favorilere eklendi ⭐");
+      }
+      saveStorage();
+      renderActiveTab();
+    }
+
+    function addToRecents(channel) {
+      recents = recents.filter((r) => r.url !== channel.url);
+      recents.unshift(channel);
+      if (recents.length > 30) recents.pop();
+      saveStorage();
+    }
+
+    // Gelişmiş M3U Ayrıştırıcı (Logo ve Grup bilgisi dahil)
+    function parseM3U(text) {
+      const lines = text.split(/\r?\n/);
+      const parsed = [];
+      let meta = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        if (line.startsWith("#EXTINF:")) {
+          const commaIdx = line.lastIndexOf(",");
+          const name = commaIdx !== -1 ? line.slice(commaIdx + 1).trim() : "İsimsiz Kanal";
+          const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+
+          meta = {
+            name: name || "Kanal " + (parsed.length + 1),
+            logo: logoMatch ? logoMatch[1] : "",
+            group: groupMatch && groupMatch[1] ? groupMatch[1] : "Genel"
+          };
+        } else if (!line.startsWith("#") && (line.startsWith("http://") || line.startsWith("https://"))) {
+          parsed.push({
+            name: meta ? meta.name : "Kanal " + (parsed.length + 1),
+            logo: meta ? meta.logo : "",
+            group: meta ? meta.group : "Genel",
+            url: line
+          });
+          meta = null;
+        }
+      }
+      return parsed;
+    }
+
+    async function loadPlaylist(url) {
+      channelListEl.innerHTML = '<div class="empty-state">Yayın listesi indiriliyor...</div>';
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Liste alınamadı");
+        const text = await res.text();
+        allChannels = parseM3U(text);
+        updateBadges();
+        renderActiveTab();
+      } catch (err) {
+        channelListEl.innerHTML =
+          '<div class="empty-state">Liste yüklenemedi. İnternet bağlantını kontrol et veya özel liste ekle.</div>';
+      }
+    }
+
+    function renderActiveTab() {
+      if (currentTab === "custom") {
+        controlsPanelEl.style.display = "none";
+        channelListEl.style.display = "none";
+        customPanelEl.style.display = "flex";
+        return;
+      }
+
+      controlsPanelEl.style.display = currentTab === "all" ? "flex" : "none";
+      channelListEl.style.display = "flex";
+      customPanelEl.style.display = "none";
+
+      let sourceList = [];
+      if (currentTab === "all") sourceList = allChannels;
+      else if (currentTab === "fav") sourceList = favorites;
+      else if (currentTab === "recent") sourceList = recents;
+
+      const q = searchInput.value.toLowerCase().trim();
+      if (q && currentTab === "all") {
+        sourceList = sourceList.filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            (c.group && c.group.toLowerCase().includes(q))
+        );
+      }
+
+      renderChannelCards(sourceList);
+    }
+
+    function renderChannelCards(list) {
+      if (list.length === 0) {
+        let msg = "Gösterilecek kanal bulunamadı.";
+        if (currentTab === "fav") msg = "Henüz favori kanalın yok. Kanalların yanındaki ☆ simgesine dokunarak ekleyebilirsin.";
+        if (currentTab === "recent") msg = "Henüz izlenen bir kanal yok.";
+        channelListEl.innerHTML = `<div class="empty-state">${msg}</div>`;
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      const limit = Math.min(list.length, 300);
+
+      for (let i = 0; i < limit; i++) {
+        const ch = list[i];
+        const card = document.createElement("div");
+        const isPlaying = currentChannel && currentChannel.url === ch.url;
+        const fav = isFavorite(ch.url);
+
+        card.className = "channel-card" + (isPlaying ? " playing" : "");
+
+        const mainDiv = document.createElement("div");
+        mainDiv.className = "channel-main";
+        mainDiv.onclick = () => playChannel(ch);
+
+        // Logo veya baş harf ikonu
+        if (ch.logo) {
+          const img = document.createElement("img");
+          img.className = "channel-logo";
+          img.src = ch.logo;
+          img.loading = "lazy";
+          img.onerror = function () {
+            this.replaceWith(createFallbackIcon(ch.name));
+          };
+          mainDiv.appendChild(img);
+        } else {
+          mainDiv.appendChild(createFallbackIcon(ch.name));
+        }
+
+        const metaDiv = document.createElement("div");
+        metaDiv.className = "channel-meta";
+        metaDiv.innerHTML = `
+          <div class="channel-name">${escapeHtml(ch.name)}</div>
+          <div class="channel-group">${escapeHtml(ch.group || "Canlı Yayın")}</div>
+        `;
+        mainDiv.appendChild(metaDiv);
+
+        const favBtn = document.createElement("button");
+        favBtn.className = "fav-btn" + (fav ? " is-fav" : "");
+        favBtn.textContent = fav ? "★" : "☆";
+        favBtn.onclick = (e) => {
+          e.stopPropagation();
+          toggleFavorite(ch);
+        };
+
+        card.appendChild(mainDiv);
+        card.appendChild(favBtn);
+        fragment.appendChild(card);
+      }
+
+      channelListEl.innerHTML = "";
+      channelListEl.appendChild(fragment);
+    }
+
+    function createFallbackIcon(name) {
+      const div = document.createElement("div");
+      div.className = "channel-fallback-icon";
+      div.textContent = (name || "TV").slice(0, 2).toUpperCase();
+      return div;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function setStatus(text, type = "") {
+      statusPillEl.textContent = text;
+      statusPillEl.className = "status-pill " + type;
+    }
+
+    function playChannel(channel) {
+      currentChannel = channel;
+      nowPlayingEl.textContent = channel.name;
+      setStatus("Bağlanıyor...", "");
+      liveDotEl.classList.remove("active");
+      streamBadgeEl.textContent = "YÜKLENİYOR";
+
+      addToRecents(channel);
+      updateCurrentFavButton();
+      renderActiveTab();
+
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+
+      if (Hls.isSupported()) {
+        hls = new Hls({ enableWorker: true });
+        hls.loadSource(channel.url);
+        hls.attachMedia(video);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.play().catch(() => {});
+          setStatus("Canlı Yayında", "ok");
+          liveDotEl.classList.add("active");
+          streamBadgeEl.textContent = "CANLI";
+        });
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            setStatus("Yayın Hatası / CORS", "error");
+            liveDotEl.classList.remove("active");
+            streamBadgeEl.textContent = "HATA";
+          }
+        });
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = channel.url;
+        video.play().then(() => {
+          setStatus("Canlı Yayında", "ok");
+          liveDotEl.classList.add("active");
+          streamBadgeEl.textContent = "CANLI";
+        }).catch(() => {
+          setStatus("Açılamadı", "error");
+        });
+      }
+    }
+
+    // Sekme Geçişleri
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTab = btn.dataset.tab;
+        renderActiveTab();
+      };
+    });
+
+    // Arama Kontrolleri
+    searchInput.addEventListener("input", () => {
+      clearSearchBtn.style.display = searchInput.value ? "block" : "none";
+      renderActiveTab();
+    });
+
+    clearSearchBtn.onclick = () => {
+      searchInput.value = "";
+      clearSearchBtn.style.display = "none";
+      renderActiveTab();
+    };
+
+    playlistSelect.addEventListener("change", () => {
+      searchInput.value = "";
+      clearSearchBtn.style.display = "none";
+      loadPlaylist(playlistSelect.value);
+    });
+
+    // Hızlı Araç Butonları
+    btnCurrentFav.onclick = () => {
+      if (!currentChannel) return showToast("Önce bir kanal aç");
+      toggleFavorite(currentChannel);
+    };
+
+    document.getElementById("btn-aspect").onclick = function () {
+      fitIndex = (fitIndex + 1) % fitModes.length;
+      video.style.objectFit = fitModes[fitIndex];
+      this.textContent = "📐 Sığdır: " + fitLabels[fitIndex];
+    };
+
+    document.getElementById("btn-pip").onclick = async () => {
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+        } else if (video.requestPictureInPicture) {
+          await video.requestPictureInPicture();
+        } else {
+          showToast("Tarayıcı PiP desteklemiyor");
+        }
+      } catch (e) {
+        showToast("Önce bir yayın başlat");
+      }
+    };
+
+    document.getElementById("btn-reload").onclick = () => {
+      if (!currentChannel) return showToast("Yenilenecek kanal yok");
+      playChannel(currentChannel);
+      showToast("Yayın yenileniyor...");
+    };
+
+    document.getElementById("btn-sleep").onclick = function () {
+      const steps = [0, 15, 30, 60];
+      const nextIdx = (steps.indexOf(sleepMinutes) + 1) % steps.length;
+      sleepMinutes = steps[nextIdx];
+
+      if (sleepTimeout) clearTimeout(sleepTimeout);
+
+      if (sleepMinutes === 0) {
+        this.textContent = "⏱️ Uyku: Kapalı";
+        this.classList.remove("active");
+        showToast("Uyku zamanlayıcısı kapatıldı");
+      } else {
+        this.textContent = `⏱️ Uyku: ${sleepMinutes} dk`;
+        this.classList.add("active");
+        showToast(`Yayın ${sleepMinutes} dakika sonra durdurulacak`);
+        sleepTimeout = setTimeout(() => {
+          video.pause();
+          setStatus("Uyku Süresi Doldu", "");
+          liveDotEl.classList.remove("active");
+          streamBadgeEl.textContent = "DURDU";
+        }, sleepMinutes * 60 * 1000);
+      }
+    };
+
+    document.getElementById("btn-fullscreen").onclick = () => {
+      if (video.requestFullscreen) video.requestFullscreen();
+      else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    };
+
+    // Özel Kanal & M3U Ekleme İşlemleri
+    document.getElementById("btn-add-single").onclick = () => {
+      const name = document.getElementById("single-name").value.trim() || "Özel Kanal";
+      const url = document.getElementById("single-url").value.trim();
+      if (!url) return showToast("Geçerli bir .m3u8 linki gir");
+
+      const newCh = { name, url, group: "Özel Kanal", logo: "" };
+      allChannels.unshift(newCh);
+      toggleFavorite(newCh);
+      playChannel(newCh);
+
+      document.getElementById("single-name").value = "";
+      document.getElementById("single-url").value = "";
+      document.querySelector('[data-tab="all"]').click();
+    };
+
+    document.getElementById("btn-load-m3u-url").onclick = () => {
+      const url = document.getElementById("custom-m3u-url").value.trim();
+      if (!url) return showToast("Liste URL'si gir");
+      loadPlaylist(url);
+      document.querySelector('[data-tab="all"]').click();
+      showToast("Özel liste yükleniyor...");
+    };
+
+    document.getElementById("m3u-file-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        allChannels = parseM3U(ev.target.result);
+        updateBadges();
+        document.querySelector('[data-tab="all"]').click();
+        showToast(`${allChannels.length} kanal dosyadan yüklendi`);
+      };
+      reader.readAsText(file);
+    });
+
+    // Başlangıç
+    updateBadges();
+    loadPlaylist(playlistSelect.value);
+  </script>
+</body>
+</html>
